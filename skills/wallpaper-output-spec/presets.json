@@ -1,0 +1,8 @@
+{
+  "android-phone": {"label": "安卓手机", "orientation": "portrait", "1k": [1080, 2400], "2k": [1440, 3200]},
+  "iphone": {"label": "iPhone 手机", "orientation": "portrait", "1k": [1080, 2340], "2k": [1440, 3120]},
+  "android-tablet": {"label": "安卓平板", "orientation": "landscape", "1k": [1920, 1200], "2k": [2560, 1600]},
+  "ipad": {"label": "iPad 平板", "orientation": "landscape", "1k": [1600, 1200], "2k": [2048, 1536]},
+  "windows": {"label": "Windows 电脑", "orientation": "landscape", "1k": [1920, 1080], "2k": [2560, 1440]},
+  "mac": {"label": "Mac 电脑", "orientation": "landscape", "1k": [1920, 1200], "2k": [2560, 1600]}
+}
