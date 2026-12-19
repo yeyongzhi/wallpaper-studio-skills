@@ -6,6 +6,7 @@
 
 | 技能 | 用途 |
 | --- | --- |
+| [xiaohongshu-wallpaper-preview](skills/xiaohongshu-wallpaper-preview/SKILL.md) | 使用透明模板生成锁屏、桌面、左右对比预览和笔记封面 |
 | [wallpaper-output-spec](skills/wallpaper-output-spec/SKILL.md) | 管理 PNG、机型尺寸、1K/2K 预设和文件校验 |
 | [wallpaper-production](skills/wallpaper-production/SKILL.md) | 评估裁剪尺寸与放大倍率，规划构图、导出并检查壁纸 |
 | [christmas-cat-wallpaper](skills/christmas-cat-wallpaper/SKILL.md) | 根据猫咪生活照生成三种圣诞拼贴壁纸，附成品示例 |
@@ -15,6 +16,10 @@
 
 ```text
 skills/
+├── xiaohongshu-wallpaper-preview/              # 壁纸预览与笔记封面
+│   ├── SKILL.md
+│   ├── templates/
+│   └── scripts/render_previews.py
 ├── wallpaper-output-spec/
 │   ├── SKILL.md
 │   ├── presets.json
