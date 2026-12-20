@@ -15,11 +15,42 @@ def crop_image(image, size, focus=(0.5, 0.5)):
     return ImageOps.fit(image, size, method=Image.Resampling.LANCZOS, centering=focus)
 
 
-def render_screen(wallpaper, template):
+def render_screen(wallpaper, template, adaptive=False):
     with Image.open(template) as source:
         overlay = source.convert('RGBA')
     base = crop_image(wallpaper, overlay.size).convert('RGBA')
+    if adaptive:
+        overlay = color_lock_overlay(base, overlay)
     return Image.alpha_composite(base, overlay).convert('RGB')
+
+
+def color_lock_overlay(base, overlay):
+    """Choose dark or light ink independently for each lock-screen region."""
+    alpha = overlay.getchannel('A')
+    result = Image.new('RGBA', overlay.size)
+    regions = ((50, 25, 240, 100), (590, 25, 800, 100),
+               (100, 150, 750, 450), (120, 1620, 200, 1730),
+               (630, 1620, 745, 1730), (250, 1790, 600, 1846))
+    for box in regions:
+        mask = alpha.crop(box)
+        # Sample the pixels directly behind the glyphs, using linear-light
+        # relative luminance. This stays local when the wallpaper is uneven.
+        pixels = base.crop(box).convert('RGB').getdata()
+        values = []
+        for (r, g, b), a in zip(pixels, mask.getdata()):
+            if a >= 128:
+                def linear(c):
+                    c /= 255
+                    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+                values.append(0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b))
+        if not values:
+            continue
+        luminance = sum(values) / len(values)
+        ink = (20, 20, 24) if (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) else (255, 255, 255)
+        layer = Image.new('RGBA', mask.size, (*ink, 0))
+        layer.putalpha(mask)
+        result.alpha_composite(layer, box[:2])
+    return result
 
 
 def comparison(wallpaper, lock, home):
@@ -65,7 +96,7 @@ def main():
     with Image.open(args.wallpaper) as source:
         image = ImageOps.exif_transpose(source).convert('RGB')
     home = render_screen(image, TEMPLATES / '01-主屏幕透明模板.png')
-    lock = render_screen(image, TEMPLATES / '02-锁屏透明模板.png')
+    lock = render_screen(image, TEMPLATES / '02-锁屏透明模板.png', adaptive=True)
     results = (lock, home, comparison(image, lock, home), crop_image(image, SIZES[args.cover], focus))
     output.mkdir(parents=True, exist_ok=True)
     for name, result in zip(OUTPUTS, results):
