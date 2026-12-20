@@ -1,42 +1,46 @@
 ---
 name: wallpaper-output-spec
-description: Define and verify PNG wallpaper output dimensions for Android phones, iPhones, Android tablets, iPads, Windows PCs and Macs. Use when generating, exporting or checking wallpaper files and their device presets.
+description: Define and verify PNG wallpaper dimensions for iPhone, iPad and Mac models, including iPhone Duo inner and outer displays. Use when selecting device sizes, exporting or checking wallpapers.
 ---
 
 # 壁纸输出规格
 
 ## 默认行为
 
-- 输出格式为 PNG，使用真实 PNG 编码，扩展名为 `.png`。
-- 未指定机型时，分别输出安卓手机和 iPhone 手机壁纸各一张。
-- 未指定分辨率时使用 2K 预设。允许用户指定 1K、2K 或任意明确的宽高像素值。
-- 机型预设和尺寸以 [presets.json](presets.json) 为准。2K 是本技能的档位名称，各设备按比例设定尺寸，并非所有设备共用同一像素尺寸。
-- 用户给出具体设备型号及原生屏幕像素时，优先采用该尺寸。仅给出型号且无法确认尺寸时，查询可靠的设备规格或明确说明使用通用预设。
+- 默认仅输出一张 iPhone 竖屏壁纸，使用通用 `iphone` 2K 预设（1440×3120）。不自动输出安卓、iPad 或 Mac 壁纸。
+- 用户指定型号时优先使用该型号的原生像素尺寸。明确宽高优先于型号和档位。
+- 默认输出真实编码的不透明 RGB PNG，优先使用 sRGB。用户要求透明时可保留透明通道。
+- 机型及尺寸见 [presets.json](presets.json)。带 `native` 的条目为具体机型，省略档位时使用原生尺寸；通用预设默认 2K。1K、2K 为项目档位，具体机型按原生比例计算缩放尺寸。
 
-## 设备与方向
+## 苹果设备
 
-- 支持安卓手机、iPhone、安卓平板、iPad、Windows 电脑和 Mac 电脑。
-- 手机默认竖屏，平板和电脑默认横屏。用户可指定方向。自定义宽高按用户给出的顺序使用。
-- 默认平板为通用比例，具体设备可通过自定义尺寸覆盖。多机型请求分别输出对应文件。
+- iPhone 支持已录入的普通、Pro、Pro Max 及 Duo 型号。Duo 内屏和外屏分别使用 `iphone-duo-inner` 和 `iphone-duo-outer`，默认各自竖屏。用户只指定 Duo 且未说明屏幕时，生成内外屏各一张，并分别构图。
+- iPad 支持 mini、标准款、Air、Pro 的已录入型号。默认横屏或竖屏按需求选择，未指定时采用预设方向（iPad 为竖屏）。
+- Mac 支持已录入的 MacBook Air、MacBook Pro、iMac。默认横屏。外接显示器按显示器自身分辨率导出。
+- 机型预设包含 Apple 技术规格链接。未录入或型号有歧义时，查询 Apple 官方技术规格，确认具体代际、屏幕及原生像素后使用自定义宽高。无法核实时说明使用通用尺寸，勿猜测。
+- 原生像素与系统缩放后的逻辑分辨率不同。旋转方向时交换宽高，保留原始比例。
 
-## 生成与导出
+## 构图与导出
 
-1. 确定机型、方向、档位和最终像素尺寸。明确宽高优先于档位预设。
-2. 按目标宽高比构图。主体避开边缘，为手机状态栏、时钟、底部手势区域和平板或电脑图标留出合理空间。具体布局服从用户要求。
-3. 优先直接生成目标尺寸。需要调整时保持比例，必要时裁切或扩展画布；避免拉伸主体。若源图分辨率不足，适当提示放大可能损失细节。
-4. 默认导出不透明、适合屏幕显示的 RGB PNG，优先使用 sRGB。用户要求透明背景时可保留透明通道。
-5. 使用清晰文件名，例如 `android-phone_2k_1440x3200.png`。同名文件已存在时保留原文件并使用不同名称，除非用户允许覆盖。
-6. 检查实际编码和像素尺寸，确认与目标一致。目视检查裁切、拉伸和明显瑕疵。未能检查时如实说明。
+1. 确定设备、屏幕、方向和目标像素。锁屏顶部保留低干扰区域供时间和日期显示；桌面底部为 Dock 留出空间，兼顾侧边图标。留白随设备和设置调整。
+2. 按目标比例构图，优先直接生成接近目标比例的图。裁剪或扩展画布时保护主体，避免拉伸。
+3. 保留原图；同名输出存在时使用新文件名。检查 PNG 编码、实际像素及画面裁切。放大可能损失细节，按实际情况说明。
+4. 目视检查主体完整性、清晰度和留白。脚本检查无法替代视觉检查。
 
-## 检查工具
+## 命令
 
-使用 Python 3，无需第三方依赖。以下命令在本技能目录执行。
+在技能目录执行，Python 3 标准库即可运行。
 
 ```powershell
 python scripts/wallpaper_spec.py list
-python scripts/wallpaper_spec.py spec android-phone --tier 2k
-python scripts/wallpaper_spec.py spec windows --width 3840 --height 2160
-python scripts/wallpaper_spec.py check wallpaper.png --width 1440 --height 3200
+python scripts/wallpaper_spec.py spec iphone
+python scripts/wallpaper_spec.py spec iphone-duo-inner
+python scripts/wallpaper_spec.py spec iphone-duo-outer
+python scripts/wallpaper_spec.py spec ipad-pro-13-m5 --orientation landscape
+python scripts/wallpaper_spec.py spec macbook-pro-14-m5
+python scripts/wallpaper_spec.py spec iphone-18-pro --tier 2k
+python scripts/wallpaper_spec.py check wallpaper.png --device iphone-duo-inner
+python scripts/wallpaper_spec.py check wallpaper.png --width 3840 --height 2160
 ```
 
-`spec` 和 `check` 支持 `--tier 1k|2k` 及 `--orientation portrait|landscape`。`check` 可用 `--device` 选择预设；未指定设备或宽高时仅检查 PNG 文件结构。检查失败返回非零退出码。工具检查 PNG 结构和尺寸，不替代视觉检查。
+`--tier 1k|2k|native` 可覆盖默认档位，`native` 仅适用于有原生尺寸的型号。`--orientation portrait|landscape` 可调整方向。未指定目标尺寸的 `check` 只检查 PNG 结构和尺寸读取。检查失败返回非零退出码。

@@ -1,8 +1,397 @@
 {
-  "android-phone": {"label": "安卓手机", "orientation": "portrait", "1k": [1080, 2400], "2k": [1440, 3200]},
-  "iphone": {"label": "iPhone 手机", "orientation": "portrait", "1k": [1080, 2340], "2k": [1440, 3120]},
-  "android-tablet": {"label": "安卓平板", "orientation": "landscape", "1k": [1920, 1200], "2k": [2560, 1600]},
-  "ipad": {"label": "iPad 平板", "orientation": "landscape", "1k": [1600, 1200], "2k": [2048, 1536]},
-  "windows": {"label": "Windows 电脑", "orientation": "landscape", "1k": [1920, 1080], "2k": [2560, 1440]},
-  "mac": {"label": "Mac 电脑", "orientation": "landscape", "1k": [1920, 1200], "2k": [2560, 1600]}
+  "android-phone": {
+    "label": "安卓手机",
+    "orientation": "portrait",
+    "1k": [
+      1080,
+      2400
+    ],
+    "2k": [
+      1440,
+      3200
+    ]
+  },
+  "iphone": {
+    "label": "iPhone 手机",
+    "orientation": "portrait",
+    "1k": [
+      1080,
+      2340
+    ],
+    "2k": [
+      1440,
+      3120
+    ]
+  },
+  "android-tablet": {
+    "label": "安卓平板",
+    "orientation": "landscape",
+    "1k": [
+      1920,
+      1200
+    ],
+    "2k": [
+      2560,
+      1600
+    ]
+  },
+  "ipad": {
+    "label": "iPad 平板",
+    "orientation": "landscape",
+    "1k": [
+      1600,
+      1200
+    ],
+    "2k": [
+      2048,
+      1536
+    ]
+  },
+  "windows": {
+    "label": "Windows 电脑",
+    "orientation": "landscape",
+    "1k": [
+      1920,
+      1080
+    ],
+    "2k": [
+      2560,
+      1440
+    ]
+  },
+  "mac": {
+    "label": "Mac 电脑",
+    "orientation": "landscape",
+    "1k": [
+      1920,
+      1200
+    ],
+    "2k": [
+      2560,
+      1600
+    ]
+  },
+  "iphone-16": {
+    "label": "iphone-16",
+    "orientation": "portrait",
+    "1k": [
+      1080,
+      2341
+    ],
+    "2k": [
+      1440,
+      3122
+    ],
+    "native": [
+      1179,
+      2556
+    ],
+    "source": "https://support.apple.com/zh-cn/121029"
+  },
+  "iphone-17": {
+    "label": "iphone-17",
+    "orientation": "portrait",
+    "1k": [
+      1080,
+      2348
+    ],
+    "2k": [
+      1440,
+      3131
+    ],
+    "native": [
+      1206,
+      2622
+    ],
+    "source": "https://support.apple.com/zh-cn/125089"
+  },
+  "iphone-17-pro": {
+    "label": "iphone-17-pro",
+    "orientation": "portrait",
+    "1k": [
+      1080,
+      2348
+    ],
+    "2k": [
+      1440,
+      3131
+    ],
+    "native": [
+      1206,
+      2622
+    ],
+    "source": "https://support.apple.com/zh-cn/125090"
+  },
+  "iphone-17-pro-max": {
+    "label": "iphone-17-pro-max",
+    "orientation": "portrait",
+    "1k": [
+      1080,
+      2347
+    ],
+    "2k": [
+      1440,
+      3129
+    ],
+    "native": [
+      1320,
+      2868
+    ],
+    "source": "https://support.apple.com/zh-cn/125091"
+  },
+  "iphone-18-pro": {
+    "label": "iphone-18-pro",
+    "orientation": "portrait",
+    "1k": [
+      1080,
+      2348
+    ],
+    "2k": [
+      1440,
+      3131
+    ],
+    "native": [
+      1206,
+      2622
+    ],
+    "source": "https://support.apple.com/zh-cn/148590"
+  },
+  "iphone-18-pro-max": {
+    "label": "iphone-18-pro-max",
+    "orientation": "portrait",
+    "1k": [
+      1080,
+      2347
+    ],
+    "2k": [
+      1440,
+      3129
+    ],
+    "native": [
+      1320,
+      2868
+    ],
+    "source": "https://support.apple.com/zh-cn/148591"
+  },
+  "iphone-duo-outer": {
+    "label": "iphone-duo-outer",
+    "orientation": "portrait",
+    "1k": [
+      1080,
+      1571
+    ],
+    "2k": [
+      1440,
+      2095
+    ],
+    "native": [
+      1398,
+      2034
+    ],
+    "source": "https://support.apple.com/zh-cn/148588"
+  },
+  "iphone-duo-inner": {
+    "label": "iphone-duo-inner",
+    "orientation": "portrait",
+    "1k": [
+      1080,
+      1535
+    ],
+    "2k": [
+      1440,
+      2047
+    ],
+    "native": [
+      1878,
+      2670
+    ],
+    "source": "https://support.apple.com/zh-cn/148588"
+  },
+  "ipad-mini-a17-pro": {
+    "label": "ipad-mini-a17-pro",
+    "orientation": "portrait",
+    "1k": [
+      1080,
+      1645
+    ],
+    "2k": [
+      1440,
+      2193
+    ],
+    "native": [
+      1488,
+      2266
+    ],
+    "source": "https://support.apple.com/zh-cn/121456"
+  },
+  "ipad-a16": {
+    "label": "ipad-a16",
+    "orientation": "portrait",
+    "1k": [
+      1080,
+      1554
+    ],
+    "2k": [
+      1440,
+      2072
+    ],
+    "native": [
+      1640,
+      2360
+    ],
+    "source": "https://support.apple.com/zh-cn/122240"
+  },
+  "ipad-air-11-m4": {
+    "label": "ipad-air-11-m4",
+    "orientation": "portrait",
+    "1k": [
+      1080,
+      1554
+    ],
+    "2k": [
+      1440,
+      2072
+    ],
+    "native": [
+      1640,
+      2360
+    ],
+    "source": "https://support.apple.com/zh-cn/126471"
+  },
+  "ipad-air-13-m4": {
+    "label": "ipad-air-13-m4",
+    "orientation": "portrait",
+    "1k": [
+      1080,
+      1441
+    ],
+    "2k": [
+      1440,
+      1921
+    ],
+    "native": [
+      2048,
+      2732
+    ],
+    "source": "https://support.apple.com/zh-cn/126472"
+  },
+  "ipad-pro-11-m5": {
+    "label": "ipad-pro-11-m5",
+    "orientation": "portrait",
+    "1k": [
+      1080,
+      1567
+    ],
+    "2k": [
+      1440,
+      2089
+    ],
+    "native": [
+      1668,
+      2420
+    ],
+    "source": "https://support.apple.com/zh-cn/125406"
+  },
+  "ipad-pro-13-m5": {
+    "label": "ipad-pro-13-m5",
+    "orientation": "portrait",
+    "1k": [
+      1080,
+      1440
+    ],
+    "2k": [
+      1440,
+      1920
+    ],
+    "native": [
+      2064,
+      2752
+    ],
+    "source": "https://support.apple.com/zh-cn/125407"
+  },
+  "macbook-air-13-m4": {
+    "label": "macbook-air-13-m4",
+    "orientation": "landscape",
+    "1k": [
+      2954,
+      1920
+    ],
+    "2k": [
+      3938,
+      2560
+    ],
+    "native": [
+      2560,
+      1664
+    ],
+    "source": "https://support.apple.com/zh-cn/122209"
+  },
+  "macbook-air-15-m4": {
+    "label": "macbook-air-15-m4",
+    "orientation": "landscape",
+    "1k": [
+      2967,
+      1920
+    ],
+    "2k": [
+      3955,
+      2560
+    ],
+    "native": [
+      2880,
+      1864
+    ],
+    "source": "https://support.apple.com/zh-cn/122210"
+  },
+  "macbook-pro-14-m5": {
+    "label": "macbook-pro-14-m5",
+    "orientation": "landscape",
+    "1k": [
+      2956,
+      1920
+    ],
+    "2k": [
+      3942,
+      2560
+    ],
+    "native": [
+      3024,
+      1964
+    ],
+    "source": "https://support.apple.com/zh-cn/125405"
+  },
+  "macbook-pro-16-m1-pro": {
+    "label": "macbook-pro-16-m1-pro",
+    "orientation": "landscape",
+    "1k": [
+      2970,
+      1920
+    ],
+    "2k": [
+      3960,
+      2560
+    ],
+    "native": [
+      3456,
+      2234
+    ],
+    "source": "https://support.apple.com/zh-cn/111901"
+  },
+  "imac-24-m4": {
+    "label": "imac-24-m4",
+    "orientation": "landscape",
+    "1k": [
+      3413,
+      1920
+    ],
+    "2k": [
+      4551,
+      2560
+    ],
+    "native": [
+      4480,
+      2520
+    ],
+    "source": "https://support.apple.com/zh-cn/121556"
+  }
 }

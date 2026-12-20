@@ -23,6 +23,9 @@ def dimensions(args):
         return args.width, args.height
     if args.device:
         preset = PRESETS[args.device]
+
+        if args.tier not in preset:
+            raise ValueError(f'{args.device} has no {args.tier} size; specify dimensions or a supported tier')
         width, height = preset[args.tier]
         orientation = args.orientation or preset['orientation']
         if (orientation == 'portrait' and width > height) or (orientation == 'landscape' and width < height):
@@ -87,7 +90,7 @@ def main():
     check.add_argument('file', type=Path)
     check.add_argument('--device', choices=PRESETS)
     for command in (spec, check):
-        command.add_argument('--tier', choices=('1k', '2k'))
+        command.add_argument('--tier', choices=('1k', '2k', 'native'))
         command.add_argument('--orientation', choices=('portrait', 'landscape'))
         command.add_argument('--width', type=int)
         command.add_argument('--height', type=int)
@@ -96,7 +99,7 @@ def main():
         print(json.dumps(PRESETS, ensure_ascii=False, indent=2))
         return 0
     args.tier_explicit = args.tier is not None
-    args.tier = args.tier or '2k'
+    args.tier = args.tier or ('native' if args.device and 'native' in PRESETS[args.device] else '2k')
     try:
         target = dimensions(args)
         if args.command == 'spec':

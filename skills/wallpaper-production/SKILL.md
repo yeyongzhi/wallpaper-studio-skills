@@ -7,7 +7,7 @@ description: Produce composed PNG wallpapers from a source image, including crop
 
 ## 默认目标
 
-以原图为基础制作自然、统一、现代、优雅的壁纸。读取同级 [wallpaper-output-spec](../wallpaper-output-spec/SKILL.md) 和 `presets.json` 获取格式与尺寸。默认输出安卓手机和 iPhone 各一张 2K PNG，用户指定的机型、方向和尺寸优先。
+以原图为基础制作自然、统一、现代、优雅的壁纸。读取同级 [wallpaper-output-spec](../wallpaper-output-spec/SKILL.md) 和 `presets.json` 获取格式与尺寸。默认仅输出一张 iPhone 2K PNG，用户指定的机型、方向和尺寸优先。
 
 ## 制作流程
 

@@ -74,8 +74,8 @@ def main():
     parser.add_argument('source', type=Path)
     parser.add_argument('--output-dir', type=Path)
     parser.add_argument('--analyze-only', action='store_true', help='Report crop dimensions and scaling without exporting')
-    parser.add_argument('--device', action='append', help='Repeat for multiple devices; default: android-phone and iphone')
-    parser.add_argument('--tier', choices=('1k', '2k'), default='2k')
+    parser.add_argument('--device', action='append', help='Repeat for multiple devices; default: iphone')
+    parser.add_argument('--tier', choices=('1k', '2k', 'native'), default=None)
     parser.add_argument('--orientation', choices=('portrait', 'landscape'), help='Override preset orientation')
     parser.add_argument('--size', help='Custom WIDTHxHEIGHT; cannot be combined with --device')
     parser.add_argument('--focus', default='0.5,0.5', help='Normalized crop center x,y')
@@ -89,7 +89,7 @@ def main():
             raise ValueError('--size cannot be combined with --device')
         if args.size and args.orientation:
             raise ValueError('--size already specifies orientation')
-        devices = list(dict.fromkeys(args.device or ['android-phone', 'iphone'])) if not args.size else ['custom']
+        devices = list(dict.fromkeys(args.device or ['iphone'])) if not args.size else ['custom']
         if not args.size and any(device not in presets for device in devices):
             raise ValueError('unknown device; choose from ' + ', '.join(presets))
         focus = parse_focus(args.focus)
@@ -102,11 +102,14 @@ def main():
         custom = parse_size(args.size) if args.size else None
         jobs = []
         for device in devices:
-            size = custom or tuple(presets[device][args.tier])
+            tier = args.tier or ('native' if device != 'custom' and 'native' in presets[device] else '2k')
+            if not custom and tier not in presets[device]:
+                raise ValueError(f'{device} has no {tier} size')
+            size = custom or tuple(presets[device][tier])
             if args.orientation and ((args.orientation == 'portrait' and size[0] > size[1]) or
                                      (args.orientation == 'landscape' and size[0] < size[1])):
                 size = size[::-1]
-            label = 'custom' if custom else f'{device}_{args.tier}'
+            label = 'custom' if custom else f'{device}_{tier}'
             path = (args.output_dir or Path('.')) / f'{args.source.stem}_{label}_{size[0]}x{size[1]}.png'
             if not args.analyze_only and path.exists():
                 raise ValueError(f'output already exists: {path}')

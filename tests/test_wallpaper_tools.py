@@ -37,6 +37,16 @@ class SpecTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual(result.stdout.strip(), 'x'.join(map(str, preset[tier])))
 
+    def test_apple_native_sizes(self):
+        for device, size in [('iphone-duo-inner', '1878x2670'), ('iphone-duo-outer', '1398x2034'),
+                             ('ipad-pro-13-m5', '2064x2752'), ('macbook-pro-14-m5', '3024x1964')]:
+            result = run_script(SPEC, 'spec', device)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), size)
+        result = run_script(SPEC, 'spec', 'iphone-duo-inner', '--orientation', 'landscape')
+        self.assertEqual(result.stdout.strip(), '2670x1878')
+        self.assertNotEqual(run_script(SPEC, 'spec', 'iphone', '--tier', 'native').returncode, 0)
+
     def test_png_check(self):
         data = (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 1, 1, 8, 2, 0, 0, 0))
                 + chunk(b'IDAT', zlib.compress(b'\x00\xff\x00\x00')) + chunk(b'IEND', b''))
@@ -51,6 +61,14 @@ class SpecTests(unittest.TestCase):
 
 @unittest.skipIf(Image is None, 'Pillow is required for crop tests')
 class CropTests(unittest.TestCase):
+    def test_default_iphone_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / 'source.png'
+            Image.new('RGB', (40, 80)).save(source)
+            result = run_script(CROP, source, '--analyze-only')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual([job['device'] for job in json.loads(result.stdout)], ['iphone'])
+
     def test_analysis_and_export(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
