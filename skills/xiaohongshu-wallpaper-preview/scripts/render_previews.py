@@ -3,28 +3,82 @@ import argparse
 import colorsys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, ImageOps, ImageStat
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, ImageStat
 
 TEMPLATES = Path(__file__).resolve().parents[1] / 'templates'
 SIZES = {'portrait': (1242, 1660), 'portrait-small': (1080, 1440),
          'square': (1080, 1080), 'landscape': (1200, 900),
          'landscape-large': (1440, 1080), 'wide': (2560, 1440)}
-OUTPUTS = ('锁屏预览效果图.png', '桌面预览效果图.png', '左右对比预览图.png', '笔记封面图.png')
+PHONE_OUTPUT = '手机壁纸预览图.png'
+EXTRA_OUTPUT = '平板电脑壁纸预览图.png'
+COVER_OUTPUT = '笔记封面图.png'
 
 
 def crop_image(image, size, focus=(0.5, 0.5)):
     return ImageOps.fit(image, size, method=Image.Resampling.LANCZOS, centering=focus)
 
 
-def render_screen(wallpaper, template, screen='home'):
+def adaptive_ink(base, box):
+    """Choose a tinted light or dark ink against the local wallpaper."""
+    sample = base.crop(box).convert('RGB').resize((32, 32), Image.Resampling.BOX)
+    rgb = tuple(v / 255 for v in ImageStat.Stat(sample).mean)
+    hue, saturation, _ = colorsys.rgb_to_hsv(*rgb)
+
+    def luminance(color):
+        def linear(c):
+            return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+        r, g, b = map(linear, color)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    background = luminance(rgb)
+    candidates = [colorsys.hsv_to_rgb(hue, max(0.08, min(saturation, 0.38)), value)
+                  for value in (0.20, 0.96)]
+    def contrast(color):
+        light, dark = sorted((background, luminance(color)), reverse=True)
+        return (light + 0.05) / (dark + 0.05)
+    return tuple(round(c * 255) for c in max(candidates, key=contrast))
+
+
+def clock_mask(size, base, font_path=None, stretch=None):
+    """Render a locally styled clock independently of the template glyphs."""
+    box = (145, 218, 707, 380)
+    sample = base.crop(box).convert('L')
+    texture = ImageStat.Stat(sample).stddev[0]
+    fonts = ([font_path] if font_path else
+             (['C:/Windows/Fonts/segoeuisl.ttf', 'DejaVuSans.ttf'] if texture < 25 else
+              ['C:/Windows/Fonts/segoeuib.ttf', 'DejaVuSans-Bold.ttf']))
+    font = None
+    for path in fonts:
+        try:
+            font = ImageFont.truetype(path, 150)
+            break
+        except OSError:
+            continue
+    if font is None:
+        if font_path:
+            raise ValueError('无法打开指定字体')
+        font = ImageFont.load_default(size=150)
+    bounds = font.getbbox('18:22')
+    glyph = Image.new('L', (bounds[2] - bounds[0], bounds[3] - bounds[1]))
+    ImageDraw.Draw(glyph).text((-bounds[0], -bounds[1]), '18:22', font=font, fill=255)
+    ratio = stretch if stretch is not None else (1.22 if texture < 35 else 1.08)
+    height = 150 if texture < 48 else 132
+    width = min(550, round(glyph.width * height / glyph.height / ratio))
+    glyph = glyph.resize((width, height), Image.Resampling.LANCZOS)
+    mask = Image.new('L', size)
+    mask.paste(glyph, ((size[0] - width) // 2, 220))
+    return mask
+
+
+def render_screen(wallpaper, template, screen='home', font_path=None, stretch=None):
     with Image.open(template) as source:
         overlay = source.convert('RGBA')
     base = crop_image(wallpaper, overlay.size).convert('RGBA')
-    overlay = color_overlay(base, overlay, screen)
+    overlay = color_overlay(base, overlay, screen, font_path, stretch)
     return Image.alpha_composite(base, overlay).convert('RGB')
 
 
-def color_overlay(base, overlay, screen):
+def color_overlay(base, overlay, screen, font_path=None, stretch=None):
     """Recolor only the intended interface masks, preserving home widgets."""
     alpha = overlay.getchannel('A')
     result = overlay.copy() if screen == 'home' else Image.new('RGBA', overlay.size)
@@ -34,7 +88,7 @@ def color_overlay(base, overlay, screen):
                    ((370, 1480, 490, 1540), 'mono')]
     else:
         regions = [((50, 25, 240, 100), 'mono'), ((590, 25, 800, 100), 'mono'),
-                   ((100, 150, 750, 450), 'clock'), ((250, 1790, 600, 1846), 'mono')]
+                   ((100, 150, 750, 215), 'clock'), ((250, 1790, 600, 1846), 'mono')]
         # iPhone lock-screen controls are white symbols on translucent dark circles.
         draw = ImageDraw.Draw(result)
         for cx in (162, 688):
@@ -46,33 +100,27 @@ def color_overlay(base, overlay, screen):
             result.alpha_composite(layer, box[:2])
     for box, kind in regions:
         mask = alpha.crop(box)
-        # Sample the pixels directly behind the glyphs, using linear-light
-        # relative luminance. This stays local when the wallpaper is uneven.
-        pixels = base.crop(box).convert('RGB').getdata()
-        values, colors = [], []
-        for (r, g, b), a in zip(pixels, mask.getdata()):
-            if a >= 128:
-                def linear(c):
-                    c /= 255
-                    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-                values.append(0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b))
-                colors.append((r, g, b))
-        if not values:
+        if mask.getbbox() is None:
             continue
-        luminance = sum(values) / len(values)
-        dark = (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05)
-        ink = (0, 0, 0) if dark else (255, 255, 255)
-        if kind == 'clock':
-            mean = tuple(sum(c[i] for c in colors) / (255 * len(colors)) for i in range(3))
-            hue, saturation, _ = colorsys.rgb_to_hsv(*mean)
-            if saturation > 0.12:
-                ink = tuple(round(v * 255) for v in colorsys.hsv_to_rgb(hue, min(0.45, saturation), 0.15 if dark else 1.0))
+        ink = adaptive_ink(base, box)
         layer = Image.new('RGBA', mask.size, (*ink, 0))
         layer.putalpha(mask)
         if screen == 'home':
             result.paste(layer, box[:2])
         else:
             result.alpha_composite(layer, box[:2])
+    if screen == 'lock':
+        mask = clock_mask(overlay.size, base, font_path, stretch)
+        ink = adaptive_ink(base, mask.getbbox())
+        # A subtle shadow helps over detailed wallpaper.
+        shadow = mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2)).point(lambda a: round(a * 0.55))
+        edge = (235, 230, 220) if sum(ink) < 380 else (20, 18, 24)
+        shade = Image.new('RGBA', overlay.size, (*edge, 0))
+        shade.putalpha(shadow)
+        result.alpha_composite(shade)
+        layer = Image.new('RGBA', overlay.size, (*ink, 0))
+        layer.putalpha(mask)
+        result.alpha_composite(layer)
     return result
 
 
@@ -100,13 +148,123 @@ def comparison(wallpaper, lock, home):
     return canvas.convert('RGB')
 
 
+def presentation_background(wallpaper, size):
+    """Use a softly blurred, subdued crop of the wallpaper behind the devices."""
+    background = crop_image(wallpaper, size).filter(ImageFilter.GaussianBlur(55)).convert('RGB')
+    tint = Image.new('RGB', size, (38, 35, 44))
+    return Image.blend(background, tint, 0.30).convert('RGBA')
+
+
+def place_device(canvas, screen, position, radius, rim=10):
+    """Place a rounded display with a narrow frame and soft shadow."""
+    x, y = position
+    w, h = screen.size
+    frame_size = (w + rim * 2, h + rim * 2)
+    frame = Image.new('RGBA', frame_size)
+    ImageDraw.Draw(frame).rounded_rectangle((0, 0, frame.width - 1, frame.height - 1),
+                                            radius=radius + rim, fill=(32, 32, 36, 255))
+    mask = Image.new('L', screen.size)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w - 1, h - 1), radius=radius, fill=255)
+    frame.paste(screen.convert('RGBA'), (rim, rim), mask)
+    shadow = Image.new('L', canvas.size)
+    shadow.paste(frame.getchannel('A'), (x, y + 15))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(20)).point(lambda a: round(a * 0.55))
+    shade = Image.new('RGBA', canvas.size, (12, 10, 18, 0))
+    shade.putalpha(shadow)
+    canvas.alpha_composite(shade)
+    canvas.alpha_composite(frame, (x, y))
+
+
+def phone_presentation(wallpaper, lock, home):
+    canvas = presentation_background(wallpaper, (1600, 1200))
+    height = 980
+    screens = [im.resize((round(im.width * height / im.height), height), Image.Resampling.LANCZOS)
+               for im in (lock, home)]
+    gap, rim = 90, 10
+    total = sum(im.width + 2 * rim for im in screens) + gap
+    x = (canvas.width - total) // 2
+    for screen in screens:
+        place_device(canvas, screen, (x, (canvas.height - height) // 2 - rim), 32, rim)
+        x += screen.width + 2 * rim + gap
+    return canvas.convert('RGB')
+
+
+def large_screen(wallpaper, kind):
+    """Create a simplified tablet lock screen or computer desktop preview."""
+    size = (1200, 900) if kind.startswith('tablet') else (1600, 900)
+    if wallpaper.width / wallpaper.height < 0.9:
+        screen = crop_image(wallpaper, size).filter(ImageFilter.GaussianBlur(35)).convert('RGBA')
+        fitted = ImageOps.contain(wallpaper, size, method=Image.Resampling.LANCZOS)
+        screen.paste(fitted, ((size[0] - fitted.width) // 2, (size[1] - fitted.height) // 2))
+    else:
+        screen = crop_image(wallpaper, size).convert('RGBA')
+    draw = ImageDraw.Draw(screen)
+    ink = adaptive_ink(screen, (size[0] // 4, 30, size[0] * 3 // 4, 260))
+    if kind.endswith('lock'):
+        # Adapt the same clock treatment used for phones to the wider display.
+        sample = screen.resize((852, 1846), Image.Resampling.LANCZOS)
+        mask = clock_mask(sample.size, sample)
+        mask = mask.crop(mask.getbbox())
+        height = 125 if kind == 'tablet-lock' else 110
+        width = round(mask.width * height / mask.height)
+        mask = mask.resize((width, height), Image.Resampling.LANCZOS)
+        layer = Image.new('RGBA', mask.size, (*ink, 0))
+        layer.putalpha(mask)
+        screen.alpha_composite(layer, ((size[0] - width) // 2, 95))
+        small = ImageFont.load_default(size=24)
+        draw.text((size[0] // 2, 60), 'Saturday 19', font=small, fill=ink, anchor='mm')
+    else:
+        if kind == 'computer':
+            draw.rectangle((0, 0, size[0], 30), fill=(35, 35, 42, 115))
+            draw.text((20, 5), 'Desktop', font=ImageFont.load_default(size=18), fill=(240, 240, 245))
+        # A restrained Dock preview makes the home screen distinguishable.
+        cy = size[1] - 42
+        cx = size[0] // 2
+        draw.rounded_rectangle((cx - 140, cy - 30, cx + 140, cy + 30), radius=20,
+                               fill=(110, 110, 120, 190))
+        for i, color in enumerate(((85, 155, 210), (110, 175, 125), (225, 150, 90),
+                                    (145, 120, 195), (190, 105, 135))):
+            x = cx - 120 + i * 48
+            draw.rounded_rectangle((x, cy - 19, x + 38, cy + 19), radius=9, fill=(*color, 255))
+    return screen.convert('RGB')
+
+
+def extra_presentation(devices):
+    canvas = presentation_background(devices[0][1], (1800, 850))
+    screens = []
+    for kind, image in devices:
+        if kind == 'tablet':
+            screens.extend(large_screen(image, style) for style in ('tablet-lock', 'tablet-home'))
+        else:
+            screens.append(large_screen(image, kind))
+    # Fit each display inside the available canvas while preserving its aspect ratio.
+    max_width = (canvas.width - 160 - 60 * (len(screens) - 1)) // len(screens)
+    fitted = []
+    for screen in screens:
+        scale = min(max_width / screen.width, 650 / screen.height)
+        fitted.append(screen.resize((round(screen.width * scale), round(screen.height * scale)),
+                                    Image.Resampling.LANCZOS))
+    x = (canvas.width - sum(s.width + 20 for s in fitted) - 60 * (len(fitted) - 1)) // 2
+    for screen in fitted:
+        place_device(canvas, screen, (x, (canvas.height - screen.height) // 2 - 10), 24)
+        x += screen.width + 80
+    return canvas.convert('RGB')
+
+
 def main():
     parser = argparse.ArgumentParser(description='生成锁屏、桌面、并排预览和笔记封面')
     parser.add_argument('wallpaper', type=Path)
     parser.add_argument('--output-dir', type=Path)
-    parser.add_argument('--cover', choices=SIZES, default='portrait')
+    parser.add_argument('--cover', choices=SIZES, help='可选生成笔记封面')
+    parser.add_argument('--home', type=Path, help='独立手机桌面壁纸，省略时使用输入壁纸')
+    parser.add_argument('--tablet', type=Path, help='可选平板壁纸')
+    parser.add_argument('--computer', type=Path, help='可选电脑壁纸')
     parser.add_argument('--focus', default='0.5,0.5', help='封面裁剪中心，两个 0 到 1 的数')
+    parser.add_argument('--clock-font', help='可选的 TrueType/OpenType 时间字体路径')
+    parser.add_argument('--clock-stretch', type=float, help='可选纵向拉长倍率，例如 1.3')
     args = parser.parse_args()
+    if args.clock_stretch is not None and not 0.5 <= args.clock_stretch <= 2.5:
+        parser.error('--clock-stretch 必须在 0.5 到 2.5 之间')
     try:
         focus = tuple(float(v) for v in args.focus.split(','))
         if len(focus) != 2 or not all(0 <= v <= 1 for v in focus):
@@ -114,15 +272,31 @@ def main():
     except ValueError:
         parser.error('--focus 必须为两个 0 到 1 的数，例如 0.6,0.4')
     output = args.output_dir or args.wallpaper.with_name(args.wallpaper.stem + '-预览')
-    if any((output / name).exists() for name in OUTPUTS):
+    names = [PHONE_OUTPUT]
+    if args.tablet or args.computer:
+        names.append(EXTRA_OUTPUT)
+    if args.cover:
+        names.append(COVER_OUTPUT)
+    if any((output / name).exists() for name in names):
         parser.error('输出文件已存在，请指定新的 --output-dir')
     with Image.open(args.wallpaper) as source:
         image = ImageOps.exif_transpose(source).convert('RGB')
-    home = render_screen(image, TEMPLATES / '01-主屏幕透明模板.png')
-    lock = render_screen(image, TEMPLATES / '02-锁屏透明模板.png', screen='lock')
-    results = (lock, home, comparison(image, lock, home), crop_image(image, SIZES[args.cover], focus))
+    def read_image(path):
+        with Image.open(path) as source:
+            return ImageOps.exif_transpose(source).convert('RGB')
+    home_image = read_image(args.home) if args.home else image
+    home = render_screen(home_image, TEMPLATES / '01-主屏幕透明模板.png')
+    lock = render_screen(image, TEMPLATES / '02-锁屏透明模板.png', screen='lock',
+                         font_path=args.clock_font, stretch=args.clock_stretch)
+    results = [phone_presentation(image, lock, home)]
+    devices = [(kind, read_image(path)) for kind, path in
+               (('tablet', args.tablet), ('computer', args.computer)) if path]
+    if devices:
+        results.append(extra_presentation(devices))
+    if args.cover:
+        results.append(crop_image(image, SIZES[args.cover], focus))
     output.mkdir(parents=True, exist_ok=True)
-    for name, result in zip(OUTPUTS, results):
+    for name, result in zip(names, results):
         result.save(output / name, 'PNG')
         print(output / name)
 

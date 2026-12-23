@@ -1,0 +1,48 @@
+import importlib.util
+import unittest
+from pathlib import Path
+
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
+
+ROOT = Path(__file__).resolve().parents[1]
+PREVIEW = ROOT / 'skills/xiaohongshu-wallpaper-preview'
+
+
+@unittest.skipIf(Image is None, 'Pillow is required')
+class PreviewTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location('render_previews', PREVIEW / 'scripts/render_previews.py')
+        cls.preview = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.preview)
+
+    def test_tinted_ink_and_clock_proportions(self):
+        light = Image.new('RGB', (852, 1846), (240, 220, 195))
+        dark = Image.new('RGB', light.size, (20, 35, 60))
+        box = (145, 218, 707, 380)
+        self.assertLess(sum(self.preview.adaptive_ink(light, box)), sum(self.preview.adaptive_ink(dark, box)))
+        self.assertNotEqual(self.preview.adaptive_ink(light, box), (0, 0, 0))
+        self.assertNotEqual(self.preview.adaptive_ink(dark, box), (255, 255, 255))
+        normal = self.preview.clock_mask(light.size, light, stretch=1).getbbox()
+        tall = self.preview.clock_mask(light.size, light, stretch=1.5).getbbox()
+        self.assertLess(tall[2] - tall[0], normal[2] - normal[0])
+
+    def test_lock_render(self):
+        wallpaper = Image.new('RGB', (300, 600), (90, 130, 170))
+        result = self.preview.render_screen(wallpaper, PREVIEW / 'templates/02-锁屏透明模板.png', 'lock')
+        self.assertEqual(result.size, (852, 1846))
+        self.assertEqual(result.mode, 'RGB')
+
+    def test_grouped_presentations(self):
+        wallpaper = Image.new('RGB', (300, 600), (90, 130, 170))
+        phone = self.preview.phone_presentation(wallpaper, wallpaper, wallpaper)
+        large = self.preview.extra_presentation([('tablet', wallpaper), ('computer', wallpaper)])
+        self.assertEqual(phone.size, (1600, 1200))
+        self.assertEqual(large.size, (1800, 850))
+
+
+if __name__ == '__main__':
+    unittest.main()
