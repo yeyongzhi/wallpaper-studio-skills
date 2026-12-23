@@ -28,7 +28,11 @@ class PreviewTests(unittest.TestCase):
         self.assertNotEqual(self.preview.adaptive_ink(dark, box), (255, 255, 255))
         normal = self.preview.clock_mask(light.size, light, stretch=1).getbbox()
         tall = self.preview.clock_mask(light.size, light, stretch=1.5).getbbox()
-        self.assertLess(tall[2] - tall[0], normal[2] - normal[0])
+        self.assertGreater(tall[3] - tall[1], normal[3] - normal[1])
+        self.assertEqual(tall[2] - tall[0], normal[2] - normal[0])
+        date = self.preview.date_mask(self.preview.Image.open(
+            PREVIEW / 'templates/02-锁屏透明模板.png').convert('RGBA').getchannel('A')).getbbox()
+        self.assertGreater(date[3] - date[1], 40)
 
     def test_lock_render(self):
         wallpaper = Image.new('RGB', (300, 600), (90, 130, 170))

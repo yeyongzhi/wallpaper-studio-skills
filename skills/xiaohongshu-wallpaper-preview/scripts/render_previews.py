@@ -40,33 +40,40 @@ def adaptive_ink(base, box):
 
 
 def clock_mask(size, base, font_path=None, stretch=None):
-    """Render a locally styled clock independently of the template glyphs."""
-    box = (145, 218, 707, 380)
-    sample = base.crop(box).convert('L')
-    texture = ImageStat.Stat(sample).stddev[0]
-    fonts = ([font_path] if font_path else
-             (['C:/Windows/Fonts/segoeuisl.ttf', 'DejaVuSans.ttf'] if texture < 25 else
-              ['C:/Windows/Fonts/segoeuib.ttf', 'DejaVuSans-Bold.ttf']))
-    font = None
-    for path in fonts:
+    """Use the iPhone template's bold clock glyphs unless a font is requested."""
+    with Image.open(TEMPLATES / '02-锁屏透明模板.png') as template:
+        reference = template.convert('RGBA').getchannel('A').crop((100, 215, 750, 380))
+    reference = reference.crop(reference.getbbox())
+    if font_path:
         try:
-            font = ImageFont.truetype(path, 150)
-            break
-        except OSError:
-            continue
-    if font is None:
-        if font_path:
-            raise ValueError('无法打开指定字体')
-        font = ImageFont.load_default(size=150)
-    bounds = font.getbbox('18:22')
-    glyph = Image.new('L', (bounds[2] - bounds[0], bounds[3] - bounds[1]))
-    ImageDraw.Draw(glyph).text((-bounds[0], -bounds[1]), '18:22', font=font, fill=255)
-    ratio = stretch if stretch is not None else (1.22 if texture < 35 else 1.08)
-    height = 150 if texture < 48 else 132
-    width = min(550, round(glyph.width * height / glyph.height / ratio))
+            font = ImageFont.truetype(font_path, 180)
+        except OSError as exc:
+            raise ValueError('无法打开指定字体') from exc
+        bounds = font.getbbox('18:22')
+        glyph = Image.new('L', (bounds[2] - bounds[0], bounds[3] - bounds[1]))
+        ImageDraw.Draw(glyph).text((-bounds[0], -bounds[1]), '18:22', font=font, fill=255)
+        scale = min(reference.width / glyph.width, reference.height / glyph.height)
+        glyph = glyph.resize((round(glyph.width * scale), round(glyph.height * scale)),
+                             Image.Resampling.LANCZOS)
+    else:
+        glyph = reference
+    # Stretch vertically only. The reference template sets the maximum width.
+    width = min(glyph.width, reference.width)
+    height = round(glyph.height * (stretch if stretch is not None else 1))
     glyph = glyph.resize((width, height), Image.Resampling.LANCZOS)
     mask = Image.new('L', size)
-    mask.paste(glyph, ((size[0] - width) // 2, 220))
+    mask.paste(glyph, ((size[0] - width) // 2, 218))
+    return mask
+
+
+def date_mask(alpha):
+    """Keep the template's localized date and enlarge it for clear hierarchy."""
+    glyph = alpha.crop((100, 150, 750, 215))
+    glyph = glyph.crop(glyph.getbbox())
+    glyph = glyph.resize((round(glyph.width * 1.20), round(glyph.height * 1.20)),
+                         Image.Resampling.LANCZOS)
+    mask = Image.new('L', alpha.size)
+    mask.paste(glyph, ((alpha.width - glyph.width) // 2, 165))
     return mask
 
 
@@ -88,7 +95,7 @@ def color_overlay(base, overlay, screen, font_path=None, stretch=None):
                    ((370, 1480, 490, 1540), 'mono')]
     else:
         regions = [((50, 25, 240, 100), 'mono'), ((590, 25, 800, 100), 'mono'),
-                   ((100, 150, 750, 215), 'clock'), ((250, 1790, 600, 1846), 'mono')]
+                   ((250, 1790, 600, 1846), 'mono')]
         # iPhone lock-screen controls are white symbols on translucent dark circles.
         draw = ImageDraw.Draw(result)
         for cx in (162, 688):
@@ -110,6 +117,10 @@ def color_overlay(base, overlay, screen, font_path=None, stretch=None):
         else:
             result.alpha_composite(layer, box[:2])
     if screen == 'lock':
+        date = date_mask(alpha)
+        date_layer = Image.new('RGBA', overlay.size, (*adaptive_ink(base, date.getbbox()), 0))
+        date_layer.putalpha(date)
+        result.alpha_composite(date_layer)
         mask = clock_mask(overlay.size, base, font_path, stretch)
         ink = adaptive_ink(base, mask.getbbox())
         # A subtle shadow helps over detailed wallpaper.
