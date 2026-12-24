@@ -40,6 +40,18 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(result.size, (852, 1846))
         self.assertEqual(result.mode, 'RGB')
 
+    def test_transparent_templates_and_adaptive_interface(self):
+        for name in ('01-主屏幕透明模板.png', '02-锁屏透明模板.png'):
+            with Image.open(PREVIEW / 'templates' / name) as template:
+                self.assertEqual(template.convert('RGBA').getpixel((426, 900))[3], 0)
+        template = PREVIEW / 'templates/02-锁屏透明模板.png'
+        light = self.preview.render_screen(Image.new('RGB', (852, 1846), (245, 245, 245)), template, 'lock')
+        dark = self.preview.render_screen(Image.new('RGB', (852, 1846), (20, 20, 20)), template, 'lock')
+        mask = self.preview.clock_mask((852, 1846), light)
+        x, y = next((x, y) for y in range(245, 455) for x in range(100, 750)
+                    if mask.getpixel((x, y)) > 250)
+        self.assertLess(sum(light.getpixel((x, y))), sum(dark.getpixel((x, y))))
+
     def test_grouped_presentations(self):
         wallpaper = Image.new('RGB', (300, 600), (90, 130, 170))
         phone = self.preview.phone_presentation(wallpaper, wallpaper, wallpaper)

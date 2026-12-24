@@ -42,7 +42,7 @@ def adaptive_ink(base, box):
 def clock_mask(size, base, font_path=None, stretch=None):
     """Use the iPhone template's bold clock glyphs unless a font is requested."""
     with Image.open(TEMPLATES / '02-锁屏透明模板.png') as template:
-        reference = template.convert('RGBA').getchannel('A').crop((100, 215, 750, 380))
+        reference = template.convert('RGBA').getchannel('A').crop((100, 235, 750, 455))
     reference = reference.crop(reference.getbbox())
     if font_path:
         try:
@@ -62,7 +62,7 @@ def clock_mask(size, base, font_path=None, stretch=None):
     height = round(glyph.height * (stretch if stretch is not None else 1))
     glyph = glyph.resize((width, height), Image.Resampling.LANCZOS)
     mask = Image.new('L', size)
-    mask.paste(glyph, ((size[0] - width) // 2, 218))
+    mask.paste(glyph, ((size[0] - width) // 2, 245))
     return mask
 
 
@@ -73,7 +73,7 @@ def date_mask(alpha):
     glyph = glyph.resize((round(glyph.width * 1.20), round(glyph.height * 1.20)),
                          Image.Resampling.LANCZOS)
     mask = Image.new('L', alpha.size)
-    mask.paste(glyph, ((alpha.width - glyph.width) // 2, 165))
+    mask.paste(glyph, ((alpha.width - glyph.width) // 2, 145))
     return mask
 
 
@@ -86,16 +86,18 @@ def render_screen(wallpaper, template, screen='home', font_path=None, stretch=No
 
 
 def color_overlay(base, overlay, screen, font_path=None, stretch=None):
-    """Recolor only the intended interface masks, preserving home widgets."""
+    """Adapt monochrome interface elements without tinting the app icons."""
     alpha = overlay.getchannel('A')
     result = overlay.copy() if screen == 'home' else Image.new('RGBA', overlay.size)
     if screen == 'home':
-        regions = [((50, 25, 240, 100), 'mono'), ((590, 25, 800, 100), 'mono'),
-                   ((185, 530, 275, 585), 'mono'), ((585, 530, 665, 585), 'mono'),
-                   ((370, 1480, 490, 1540), 'mono')]
+        regions = [((50, 25, 240, 100), 'mono'), ((590, 25, 800, 105), 'mono'),
+                   ((60, 335, 795, 375), 'mono'), ((390, 1535, 460, 1575), 'mono'),
+                   ((250, 1790, 600, 1846), 'mono')]
     else:
         regions = [((50, 25, 240, 100), 'mono'), ((590, 25, 800, 100), 'mono'),
                    ((250, 1790, 600, 1846), 'mono')]
+        # Preserve the opaque Dynamic Island independently of the tinted status icons.
+        result.alpha_composite(overlay.crop((300, 20, 550, 90)), (300, 20))
         # iPhone lock-screen controls are white symbols on translucent dark circles.
         draw = ImageDraw.Draw(result)
         for cx in (162, 688):
