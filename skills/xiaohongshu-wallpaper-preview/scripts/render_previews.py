@@ -1,6 +1,7 @@
 """Render wallpaper previews and a cropped note cover with Pillow."""
 import argparse
 import colorsys
+import re
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, ImageStat
@@ -268,6 +269,7 @@ def main():
     parser = argparse.ArgumentParser(description='生成锁屏、桌面、并排预览和笔记封面')
     parser.add_argument('wallpaper', type=Path)
     parser.add_argument('--output-dir', type=Path)
+    parser.add_argument('--theme', help='画面主题，用于输出文件名；省略时从输入文件名推断')
     parser.add_argument('--cover', choices=SIZES, help='可选生成笔记封面')
     parser.add_argument('--home', type=Path, help='独立手机桌面壁纸，省略时使用输入壁纸')
     parser.add_argument('--tablet', type=Path, help='可选平板壁纸')
@@ -285,11 +287,15 @@ def main():
     except ValueError:
         parser.error('--focus 必须为两个 0 到 1 的数，例如 0.6,0.4')
     output = args.output_dir or args.wallpaper.with_name(args.wallpaper.stem + '-预览')
-    names = [PHONE_OUTPUT]
+    theme = args.theme if args.theme is not None else re.sub(
+        r'^(?:\d{2}-)?|(?:-锁屏壁纸|-锁屏|-lockscreen)$', '', args.wallpaper.stem, flags=re.I)
+    if not theme or theme in ('.', '..') or re.search(r'[<>:"/\\|?*\x00-\x1f]', theme) or theme[-1] in '. ':
+        parser.error('主题必须是有效的文件名，请用 --theme 指定')
+    names = [f'{theme}-整体预览图.png']
     if args.tablet or args.computer:
-        names.append(EXTRA_OUTPUT)
+        names.append(f'{theme}-平板电脑预览图.png')
     if args.cover:
-        names.append(COVER_OUTPUT)
+        names.append(f'{theme}-笔记封面.png')
     if any((output / name).exists() for name in names):
         parser.error('输出文件已存在，请指定新的 --output-dir')
     with Image.open(args.wallpaper) as source:
@@ -310,7 +316,8 @@ def main():
         results.append(crop_image(image, SIZES[args.cover], focus))
     output.mkdir(parents=True, exist_ok=True)
     for name, result in zip(names, results):
-        result.save(output / name, 'PNG')
+        with (output / name).open('xb') as destination:
+            result.save(destination, 'PNG')
         print(output / name)
 
 

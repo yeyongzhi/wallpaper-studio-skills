@@ -1,4 +1,7 @@
 import importlib.util
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -51,6 +54,29 @@ class PreviewTests(unittest.TestCase):
         x, y = next((x, y) for y in range(245, 455) for x in range(100, 750)
                     if mask.getpixel((x, y)) > 250)
         self.assertLess(sum(light.getpixel((x, y))), sum(dark.getpixel((x, y))))
+
+    def test_theme_names_and_collision_protection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            source = folder / '01-企鹅冰淇淋车-锁屏壁纸.png'
+            Image.new('RGB', (300, 600), (245, 220, 200)).save(source)
+            output = folder / 'out'
+            cmd = [sys.executable, str(PREVIEW / 'scripts/render_previews.py'),
+                   str(source), '--output-dir', str(output), '--cover', 'portrait']
+            first = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
+            self.assertEqual(first.returncode, 0, first.stderr)
+            preview = output / '企鹅冰淇淋车-整体预览图.png'
+            cover = output / '企鹅冰淇淋车-笔记封面.png'
+            self.assertTrue(preview.is_file())
+            self.assertTrue(cover.is_file())
+            original = preview.read_bytes()
+            repeat = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
+            self.assertNotEqual(repeat.returncode, 0)
+            self.assertEqual(original, preview.read_bytes())
+            explicit = subprocess.run(cmd + ['--theme', '另一主题'], capture_output=True,
+                                      text=True, encoding='utf-8', errors='replace')
+            self.assertEqual(explicit.returncode, 0, explicit.stderr)
+            self.assertTrue((output / '另一主题-整体预览图.png').is_file())
 
     def test_grouped_presentations(self):
         wallpaper = Image.new('RGB', (300, 600), (90, 130, 170))

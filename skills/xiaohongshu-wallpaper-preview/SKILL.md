@@ -7,9 +7,10 @@ description: 将手机锁屏和桌面合成一张小红书壁纸展示图。包�
 
 ## 默认交付
 
-- 手机壁纸输出一张「手机壁纸预览图.png」，同一画布展示锁屏和主屏幕，两者保持各自比例。
-- 有平板或电脑壁纸时，另输出一张「平板电脑壁纸预览图.png」，将提供的大屏预览放在同一画布。没有对应壁纸时不生成大屏预览。
-- 笔记封面仅在用户要求时额外生成。保留原始壁纸。
+- 手机壁纸输出一张「主题-整体预览图.png」，同一画布展示锁屏和主屏幕，两者保持各自比例。
+- 有平板或电脑壁纸时，另输出一张「主题-平板电脑预览图.png」，将提供的大屏预览放在同一画布。没有对应壁纸时不生成大屏预览。
+- 笔记封面仅在用户要求时额外生成，命名为「主题-笔记封面.png」。保留原始壁纸。
+- 图片命名统一带主题和用途；锁屏、桌面预览如单独生成分别命名为「主题-锁屏预览图.png」「主题-桌面预览图.png」。多设备或版本追加区分信息，避免重名，不覆盖已有成品。
 
 ## 展示与排版
 
@@ -28,13 +29,14 @@ description: 将手机锁屏和桌面合成一张小红书壁纸展示图。包�
 需要 Python 3 和 Pillow。在技能目录运行：
 
 ```powershell
-python scripts/render_previews.py '锁屏.png' --home '手机桌面.png'
+python scripts/render_previews.py '锁屏.png' --home '手机桌面.png' --theme '企鹅冰淇淋车'
 python scripts/render_previews.py '锁屏.png' --home '手机桌面.png' --tablet '平板.png' --computer '电脑.png' --output-dir '展示图'
 python scripts/render_previews.py '锁屏.png' --clock-font 'C:/Windows/Fonts/segoeuil.ttf' --clock-stretch 1.4
 ```
 
 输入为手机锁屏。省略 --home 时使用同一张壁纸展示主屏幕。平板和电脑参数可单独使用。脚本默认输出到原图旁的「原文件名-预览」目录，已有同名输出时请指定新目录。
 
+- `--theme` 指定主题，脚本输出「主题-整体预览图.png」和按需生成的「主题-笔记封面.png」等；省略时从输入文件名推断，推断不准确时必须显式指定。不同版本或设备应使用可区分的主题标识或输出目录。
 - `--clock-font` 指定本机字体文件；省略时使用已确认的模板时间字形。
 - `--clock-stretch` 控制时间字形纵横比例，范围 0.5–2.5，数值越大越修长。
 - 用户要求笔记封面时使用 `--cover portrait`，默认尺寸 1242×1660。可选 portrait-small、square、landscape、landscape-large、wide。用 `--focus 0.6,0.4` 调整封面裁剪中心。
