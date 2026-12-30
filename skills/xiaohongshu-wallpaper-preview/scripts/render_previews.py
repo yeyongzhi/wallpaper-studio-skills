@@ -189,17 +189,34 @@ def place_device(canvas, screen, position, radius, rim=10):
     canvas.alpha_composite(frame, (x, y))
 
 
-def phone_presentation(wallpaper, lock, home):
-    canvas = presentation_background(wallpaper, (1600, 1200))
-    height = 980
-    screens = [im.resize((round(im.width * height / im.height), height), Image.Resampling.LANCZOS)
-               for im in (lock, home)]
-    gap, rim = 90, 10
-    total = sum(im.width + 2 * rim for im in screens) + gap
-    x = (canvas.width - total) // 2
+def phone_presentation(wallpaper, lock, home, layout='portrait'):
+    """Fit two undistorted iPhone displays into the presentation canvas."""
+    if lock.size != home.size:
+        raise ValueError('锁屏和桌面模板尺寸必须一致')
+    canvas_size = (1440, 1920) if layout == 'portrait' else (1600, 1200)
+    canvas = presentation_background(wallpaper, canvas_size)
+    gap = 48 if layout == 'portrait' else 90
+    margin_x = 48 if layout == 'portrait' else 90
+    margin_y = 120 if layout == 'portrait' else 90
+    # iPhone 17 Pro body: 71.9 x 150.0 mm. Active screen is
+    # approximately 66.6 x 144.8 mm (1206 x 2622 at 460 ppi).
+    # Use the height difference to scale the bezel with the device.
+    active_height_mm = 2622 / 460 * 25.4
+    rim_fraction = (150.0 / active_height_mm - 1) / 2
+    screen_ratio = lock.width / lock.height
+    available_width = (canvas.width - 2 * margin_x - gap) / 2
+    height = int(min(available_width / (screen_ratio + 2 * rim_fraction),
+                     (canvas.height - 2 * margin_y) / (1 + 2 * rim_fraction)))
+    width = round(height * screen_ratio)
+    rim = max(1, round(height * rim_fraction))
+    screens = [im.resize((width, height), Image.Resampling.LANCZOS) for im in (lock, home)]
+    x = (canvas.width - (2 * (width + 2 * rim) + gap)) // 2
+    y = (canvas.height - height) // 2 - rim
+    # Rounded corners are an approximation; keep the screen undistorted.
+    radius = round(width * 0.065)
     for screen in screens:
-        place_device(canvas, screen, (x, (canvas.height - height) // 2 - rim), 32, rim)
-        x += screen.width + 2 * rim + gap
+        place_device(canvas, screen, (x, y), radius, rim)
+        x += width + 2 * rim + gap
     return canvas.convert('RGB')
 
 
@@ -271,6 +288,7 @@ def main():
     parser.add_argument('--output-dir', type=Path)
     parser.add_argument('--theme', help='画面主题，用于输出文件名；省略时从输入文件名推断')
     parser.add_argument('--cover', choices=SIZES, help='可选生成笔记封面')
+    parser.add_argument('--phone-layout', choices=('portrait', 'landscape'), default='portrait', help='手机双机预览画布方向，默认竖版')
     parser.add_argument('--home', type=Path, help='独立手机桌面壁纸，省略时使用输入壁纸')
     parser.add_argument('--tablet', type=Path, help='可选平板壁纸')
     parser.add_argument('--computer', type=Path, help='可选电脑壁纸')
@@ -307,7 +325,7 @@ def main():
     home = render_screen(home_image, TEMPLATES / '01-主屏幕透明模板.png')
     lock = render_screen(image, TEMPLATES / '02-锁屏透明模板.png', screen='lock',
                          font_path=args.clock_font, stretch=args.clock_stretch)
-    results = [phone_presentation(image, lock, home)]
+    results = [phone_presentation(image, lock, home, args.phone_layout)]
     devices = [(kind, read_image(path)) for kind, path in
                (('tablet', args.tablet), ('computer', args.computer)) if path]
     if devices:

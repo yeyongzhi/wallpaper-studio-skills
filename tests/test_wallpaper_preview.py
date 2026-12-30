@@ -82,7 +82,9 @@ class PreviewTests(unittest.TestCase):
         wallpaper = Image.new('RGB', (300, 600), (90, 130, 170))
         phone = self.preview.phone_presentation(wallpaper, wallpaper, wallpaper)
         large = self.preview.extra_presentation([('tablet', wallpaper), ('computer', wallpaper)])
-        self.assertEqual(phone.size, (1600, 1200))
+        self.assertEqual(phone.size, (1440, 1920))
+        landscape = self.preview.phone_presentation(wallpaper, wallpaper, wallpaper, 'landscape')
+        self.assertEqual(landscape.size, (1600, 1200))
         self.assertEqual(large.size, (1800, 850))
 
 
