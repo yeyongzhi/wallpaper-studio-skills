@@ -414,10 +414,20 @@ def main():
             return ImageOps.exif_transpose(source).convert('RGB')
     home_image = read_image(args.home) if args.home else image
     frame_path = args.phone_frame or default_phone_frame()
+    if frame_path is None and sys.stdin.isatty():
+        from setup_apple_frames import LICENSE, install_package
+        print(f'默认外框尚未安装。Apple 许可：{LICENSE}', file=sys.stderr)
+        answer = input('阅读并接受许可，下载 iPhone 17 Pro 外框？[y/N] ')
+        if answer.strip().lower() == 'y':
+            try:
+                install_package('iPhone-17', default_only=True)
+                frame_path = default_phone_frame()
+            except (OSError, RuntimeError) as exc:
+                parser.error(f'外框安装失败：{exc}')
     if frame_path is not None and not frame_path.is_file():
         parser.error(f'手机外框文件不存在：{frame_path}')
     if frame_path is None:
-        print('未找到本机 iPhone 17 Pro 银色外框，使用示意边框。可用 --phone-frame 指定 PNG。', file=sys.stderr)
+        print('未找到本机 iPhone 17 Pro 银色外框，使用示意边框。运行 scripts/setup_apple_frames.py --accept-license 安装。', file=sys.stderr)
     home = render_screen(home_image, TEMPLATES / '01-主屏幕透明模板.png', suppress_island=frame_path is not None)
     lock = render_screen(image, TEMPLATES / '02-锁屏透明模板.png', screen='lock',
                          font_path=args.clock_font, stretch=args.clock_stretch, suppress_island=frame_path is not None)

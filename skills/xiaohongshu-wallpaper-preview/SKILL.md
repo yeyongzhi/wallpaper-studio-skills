@@ -41,7 +41,19 @@ description: 将手机锁屏和桌面合成一张小红书壁纸展示图。包�
 
 普通直板手机可用 `--phone-frame "外框 PNG 路径"` 指定素材。Duo 的内屏、外屏需要分别适配界面，目前双机手机合成仅适用于单个封闭透明屏幕开口。iPad 和 Mac PNG 已保存，可供后续大屏合成使用，当前大屏渲染尚未接入这些外框。
 
-官方资源来源为 [Apple Design Resources](https://developer.apple.com/design/resources/)。使用时遵守 [Apple 图像使用指南](https://developer.apple.com/app-store/marketing/guidelines/)。PNG 资源保存在本机，不随 Git 分发。
+官方资源来源为 [Apple Design Resources](https://developer.apple.com/design/resources/)。使用时遵守 [Apple 图像使用指南](https://developer.apple.com/app-store/marketing/guidelines/) 和 [Apple Design Resources 许可](https://developer.apple.com/support/downloads/terms/apple-design-resources/Apple-Design-Resources-License-20230621-English.pdf)。许可限制素材再分发和使用范围。PNG 保存在本机，不随 Git 分发。
+
+### 首次安装外框
+
+需要 Python 3、Pillow 和支持 DMG/HFS 的新版 7-Zip（命令为 `7z` 或 `7zz`）。首次运行预览时，交互终端会询问是否阅读并接受 Apple 许可，确认后从 Apple 下载默认外框。非交互环境会提示安装命令。代理应先向用户展示许可并取得同意，再执行安装。
+
+```powershell
+python scripts/setup_apple_frames.py --accept-license
+python scripts/setup_apple_frames.py --package iPhone-18 --accept-license
+python scripts/setup_apple_frames.py --all --accept-license
+```
+
+默认安装 iPhone 17 Pro 银色正面。指定包可安装其他机型，`--all` 会下载全部支持的 DMG，需预留网络和磁盘空间。安装后自动使用默认外框，其他直板手机通过 `--phone-frame` 选择。缺少外框时预览脚本会提示并使用示意边框。
 
 ## 执行
 
