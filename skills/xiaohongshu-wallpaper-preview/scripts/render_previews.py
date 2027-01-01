@@ -2,11 +2,27 @@
 import argparse
 import colorsys
 import re
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, ImageStat
 
 TEMPLATES = Path(__file__).resolve().parents[1] / 'templates'
+
+
+def default_phone_frame(templates=TEMPLATES):
+    """Find the local iPhone 17 Pro silver portrait bezel."""
+    legacy = templates / 'phone-frames/iphone-17-pro-silver.png'
+    if legacy.is_file():
+        return legacy
+    products = templates / 'product-bezels'
+    if products.is_dir():
+        for candidate in sorted(products.rglob('*.png')):
+            name = candidate.name.lower()
+            if name in ('iphone 17 pro - silver - portrait.png',
+                        'iphone-17-pro-silver.png'):
+                return candidate
+    return None
 SIZES = {'portrait': (1242, 1660), 'portrait-small': (1080, 1440),
          'square': (1080, 1080), 'landscape': (1200, 900),
          'landscape-large': (1440, 1080), 'wide': (2560, 1440)}
@@ -264,9 +280,9 @@ def framed_phone_presentation(wallpaper, lock, home, layout, frame_path):
 
 def phone_presentation(wallpaper, lock, home, layout='portrait', frame_path=None):
     """Fit two undistorted iPhone displays into the presentation canvas."""
-    default_frame = TEMPLATES / 'phone-frames/iphone-17-pro-silver.png'
-    if frame_path is not None or default_frame.is_file():
-        return framed_phone_presentation(wallpaper, lock, home, layout, frame_path or default_frame)
+    frame_path = frame_path or default_phone_frame()
+    if frame_path is not None:
+        return framed_phone_presentation(wallpaper, lock, home, layout, frame_path)
     if lock.size != home.size:
         raise ValueError('锁屏和桌面模板尺寸必须一致')
     canvas_size = (1440, 1920) if layout == 'portrait' else (1600, 1200)
@@ -397,11 +413,15 @@ def main():
         with Image.open(path) as source:
             return ImageOps.exif_transpose(source).convert('RGB')
     home_image = read_image(args.home) if args.home else image
-    use_frame = args.phone_frame is not None or (TEMPLATES / 'phone-frames/iphone-17-pro-silver.png').is_file()
-    home = render_screen(home_image, TEMPLATES / '01-主屏幕透明模板.png', suppress_island=use_frame)
+    frame_path = args.phone_frame or default_phone_frame()
+    if frame_path is not None and not frame_path.is_file():
+        parser.error(f'手机外框文件不存在：{frame_path}')
+    if frame_path is None:
+        print('未找到本机 iPhone 17 Pro 银色外框，使用示意边框。可用 --phone-frame 指定 PNG。', file=sys.stderr)
+    home = render_screen(home_image, TEMPLATES / '01-主屏幕透明模板.png', suppress_island=frame_path is not None)
     lock = render_screen(image, TEMPLATES / '02-锁屏透明模板.png', screen='lock',
-                         font_path=args.clock_font, stretch=args.clock_stretch, suppress_island=use_frame)
-    results = [phone_presentation(image, lock, home, args.phone_layout, args.phone_frame)]
+                         font_path=args.clock_font, stretch=args.clock_stretch, suppress_island=frame_path is not None)
+    results = [phone_presentation(image, lock, home, args.phone_layout, frame_path)]
     devices = [(kind, read_image(path)) for kind, path in
                (('tablet', args.tablet), ('computer', args.computer)) if path]
     if devices:

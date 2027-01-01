@@ -87,6 +87,19 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(landscape.size, (1600, 1200))
         self.assertEqual(large.size, (1800, 850))
 
+    def test_default_phone_frame_lookup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            templates = Path(tmp)
+            self.assertIsNone(self.preview.default_phone_frame(templates))
+            product = templates / 'product-bezels/iPhone-17/PNG/iPhone 17 Pro - Silver - Portrait.png'
+            product.parent.mkdir(parents=True)
+            product.touch()
+            self.assertEqual(self.preview.default_phone_frame(templates), product)
+            local = templates / 'phone-frames/iphone-17-pro-silver.png'
+            local.parent.mkdir()
+            local.touch()
+            self.assertEqual(self.preview.default_phone_frame(templates), local)
+
 
 if __name__ == '__main__':
     unittest.main()

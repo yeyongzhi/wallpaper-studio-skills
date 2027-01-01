@@ -32,6 +32,8 @@ description: 将手机锁屏和桌面合成一张小红书壁纸展示图。包�
 
 `templates/product-bezels/` 保存从 Apple Product Bezels 提取的 PNG。素材按机型分目录，包含可用的颜色和方向版本。
 
+默认优先读取 `templates/phone-frames/iphone-17-pro-silver.png`。若该文件不存在，会在 `templates/product-bezels/` 中查找 `iPhone 17 Pro - Silver - Portrait.png`。两处均无对应文件时，脚本会提示并使用示意边框。需要指定其他机型时使用 `--phone-frame`。
+
 - iPhone 18 Pro、18 Pro Max
 - iPhone Duo 的外屏折叠、内屏展开和外侧视图
 - iPad (A16)、iPad Air (M4)、iPad mini (A20 Pro)、iPad Pro (M5)
