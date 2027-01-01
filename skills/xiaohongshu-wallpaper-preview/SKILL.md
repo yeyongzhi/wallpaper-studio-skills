@@ -16,7 +16,7 @@ description: 将手机锁屏和桌面合成一张小红书壁纸展示图。包�
 
 - 先查看壁纸，识别主体、留白、色彩和光线。选择柔和渐变、虚化壁纸或协调的背景，避免背景抢占主体。
 - 手机整体预览默认使用 1440×1920 的 3:4 竖版画布，锁屏在左、桌面在右。按可用宽高等比计算设备尺寸，保持统一边框、间距和柔和阴影。不要为了填满画布改变屏幕宽高比。需要横版时使用 `--phone-layout landscape`，画布为 1600×1200。
-- 手机外框以 iPhone 17 Pro 的 71.9×150.0 毫米机身为基准，依据 1206×2622 像素和 460 ppi 估算有效屏幕尺寸约 66.6×144.8 毫米，按比例计算边框厚度。圆角为近似示意。参考 [Apple iPhone 17 Pro 技术规格](https://support.apple.com/zh-cn/125090)。
+- 手机预览以 iPhone 17 Pro 屏幕布局为参考，使用细黑色边框和金属色外缘。展示边框经过视觉简化，机身外轮廓为示意。Apple 公布的 17 Pro 机身尺寸为 71.9×150.0 毫米，参考 [Apple 技术规格](https://support.apple.com/zh-cn/125090)。
 - 默认屏幕模板为 852×1846，宽高比约 0.462。Apple 列出的现代 iPhone 逻辑屏幕包括 393×852、390×844 和 430×932 点，宽高比约 0.461–0.462。此模板适合现代全面屏示意。设备边框和画布留白不计入屏幕比例。其他机型需另做匹配的界面模板，避免直接拉伸现有模板。
 - 检查最终图时分别核对屏幕比例与整张展示图比例。壁纸按模板等比裁剪，重要主体被裁切时先调整原图取景。
 - 平板和电脑根据各自屏幕比例布置。平板可展示锁屏与主屏幕，电脑展示桌面。空间不足时调整展示画布和设备大小。
@@ -27,6 +27,19 @@ description: 将手机锁屏和桌面合成一张小红书壁纸展示图。包�
 - 随附的 852×1846 透明模板参考 iPhone 布局制作：锁屏含日期、时间、状态栏和快捷按钮；主屏使用 Apple 在 App Store 发布的应用图标，并含状态栏和 Dock。时间和日期为固定样例，整体为示意效果，不是真机截图。
 - 屏幕尺寸依据 [Apple iOS 尺寸表](https://developer.apple.com/design/human-interface-guidelines/widgets#iOS-dimensions) 和 [Apple App 预览规格](https://developer.apple.com/help/app-store-connect/reference/app-information/app-preview-specifications)。尺寸为逻辑点，模板按比例近似。
 - 参考 [Apple 锁屏自定义说明](https://support.apple.com/en-lamr/guide/iphone/iph4d0e6c351/ios) 和 [Apple 排版指南](https://developer.apple.com/design/human-interface-guidelines/typography)，结合壁纸实际情况调整。
+
+## 本机 Apple 外框资源
+
+`templates/product-bezels/` 保存从 Apple Product Bezels 提取的 PNG。素材按机型分目录，包含可用的颜色和方向版本。
+
+- iPhone 18 Pro、18 Pro Max
+- iPhone Duo 的外屏折叠、内屏展开和外侧视图
+- iPad (A16)、iPad Air (M4)、iPad mini (A20 Pro)、iPad Pro (M5)
+- MacBook Air M5、MacBook Pro M5、iMac M4
+
+普通直板手机可用 `--phone-frame "外框 PNG 路径"` 指定素材。Duo 的内屏、外屏需要分别适配界面，目前双机手机合成仅适用于单个封闭透明屏幕开口。iPad 和 Mac PNG 已保存，可供后续大屏合成使用，当前大屏渲染尚未接入这些外框。
+
+官方资源来源为 [Apple Design Resources](https://developer.apple.com/design/resources/)。使用时遵守 [Apple 图像使用指南](https://developer.apple.com/app-store/marketing/guidelines/)。PNG 资源保存在本机，不随 Git 分发。
 
 ## 执行
 

@@ -78,9 +78,11 @@ def date_mask(alpha):
     return mask
 
 
-def render_screen(wallpaper, template, screen='home', font_path=None, stretch=None):
+def render_screen(wallpaper, template, screen='home', font_path=None, stretch=None, suppress_island=False):
     with Image.open(template) as source:
         overlay = source.convert('RGBA')
+    if suppress_island:
+        overlay.paste((0, 0, 0, 0), (300, 20, 550, 100))
     base = crop_image(wallpaper, overlay.size).convert('RGBA')
     overlay = color_overlay(base, overlay, screen, font_path, stretch)
     return Image.alpha_composite(base, overlay).convert('RGB')
@@ -189,8 +191,82 @@ def place_device(canvas, screen, position, radius, rim=10):
     canvas.alpha_composite(frame, (x, y))
 
 
-def phone_presentation(wallpaper, lock, home, layout='portrait'):
+def place_phone(canvas, screen, position, radius, rim):
+    """Draw a narrow black bezel with a fine metallic outer edge."""
+    x, y = position
+    w, h = screen.size
+    size = (w + 2 * rim, h + 2 * rim)
+    frame = Image.new('RGBA', size)
+    draw = ImageDraw.Draw(frame)
+    draw.rounded_rectangle((0, 0, size[0] - 1, size[1] - 1),
+                           radius=radius + rim, fill=(112, 110, 108, 255))
+    edge = max(1, rim // 3)
+    draw.rounded_rectangle((edge, edge, size[0] - 1 - edge, size[1] - 1 - edge),
+                           radius=radius + rim - edge, fill=(18, 18, 20, 255))
+    mask = Image.new('L', screen.size)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w - 1, h - 1), radius=radius, fill=255)
+    frame.paste(screen.convert('RGBA'), (rim, rim), mask)
+    shadow = Image.new('L', canvas.size)
+    shadow.paste(frame.getchannel('A'), (x, y + 10))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(16)).point(lambda a: round(a * 0.42))
+    shade = Image.new('RGBA', canvas.size, (12, 10, 18, 0))
+    shade.putalpha(shadow)
+    canvas.alpha_composite(shade)
+    canvas.alpha_composite(frame, (x, y))
+
+
+def frame_phone_screen(screen, frame_path):
+    """Composite a screen into the transparent opening of a device PNG."""
+    with Image.open(frame_path) as source:
+        frame = source.convert('RGBA')
+    # Flood-fill transparent pixels from the screen center. The exterior is
+    # disconnected from the display opening by the device frame.
+    regions = frame.getchannel('A').point(lambda a: 255 if a < 20 else 0)
+    center = (frame.width // 2, frame.height // 2)
+    if regions.getpixel(center) != 255:
+        raise ValueError('外框 PNG 中心必须是透明屏幕区域')
+    ImageDraw.floodfill(regions, center, 128)
+    opening = regions.point(lambda a: 255 if a == 128 else 0)
+    bounds = opening.getbbox()
+    if not bounds or bounds == (0, 0, frame.width, frame.height):
+        raise ValueError('无法识别封闭的屏幕区域')
+    left, top, right, bottom = bounds
+    display = crop_image(screen, (right - left, bottom - top)).convert('RGBA')
+    composite = Image.new('RGBA', frame.size)
+    composite.paste(display, (left, top))
+    composite.putalpha(opening)
+    composite.alpha_composite(frame)
+    return composite.crop(frame.getbbox())
+
+
+def framed_phone_presentation(wallpaper, lock, home, layout, frame_path):
+    # Reuse the aperture calculation for both screens.
+    first = frame_phone_screen(lock, frame_path)
+    second = frame_phone_screen(home, frame_path)
+    canvas = presentation_background(wallpaper, (1440, 1920) if layout == 'portrait' else (1600, 1200))
+    gap, margin = (48, 48) if layout == 'portrait' else (90, 90)
+    scale = min((canvas.width - 2 * margin - gap) / (2 * first.width),
+                (canvas.height - 2 * margin) / first.height)
+    size = (round(first.width * scale), round(first.height * scale))
+    x = (canvas.width - 2 * size[0] - gap) // 2
+    y = (canvas.height - size[1]) // 2
+    for phone in (first, second):
+        phone = phone.resize(size, Image.Resampling.LANCZOS)
+        shadow = Image.new('L', canvas.size)
+        shadow.paste(phone.getchannel('A'), (x, y + 10))
+        shade = Image.new('RGBA', canvas.size, (12, 10, 18, 0))
+        shade.putalpha(shadow.filter(ImageFilter.GaussianBlur(16)).point(lambda a: round(a * 0.42)))
+        canvas.alpha_composite(shade)
+        canvas.alpha_composite(phone, (x, y))
+        x += size[0] + gap
+    return canvas.convert('RGB')
+
+
+def phone_presentation(wallpaper, lock, home, layout='portrait', frame_path=None):
     """Fit two undistorted iPhone displays into the presentation canvas."""
+    default_frame = TEMPLATES / 'phone-frames/iphone-17-pro-silver.png'
+    if frame_path is not None or default_frame.is_file():
+        return framed_phone_presentation(wallpaper, lock, home, layout, frame_path or default_frame)
     if lock.size != home.size:
         raise ValueError('锁屏和桌面模板尺寸必须一致')
     canvas_size = (1440, 1920) if layout == 'portrait' else (1600, 1200)
@@ -198,24 +274,22 @@ def phone_presentation(wallpaper, lock, home, layout='portrait'):
     gap = 48 if layout == 'portrait' else 90
     margin_x = 48 if layout == 'portrait' else 90
     margin_y = 120 if layout == 'portrait' else 90
-    # iPhone 17 Pro body: 71.9 x 150.0 mm. Active screen is
-    # approximately 66.6 x 144.8 mm (1206 x 2622 at 460 ppi).
-    # Use the height difference to scale the bezel with the device.
-    active_height_mm = 2622 / 460 * 25.4
-    rim_fraction = (150.0 / active_height_mm - 1) / 2
+    # Keep the active display in its native aspect ratio. A slim presentation
+    # frame makes the wallpaper easier to see in a two-device composition.
     screen_ratio = lock.width / lock.height
+    rim_fraction = 0.0045
     available_width = (canvas.width - 2 * margin_x - gap) / 2
     height = int(min(available_width / (screen_ratio + 2 * rim_fraction),
                      (canvas.height - 2 * margin_y) / (1 + 2 * rim_fraction)))
     width = round(height * screen_ratio)
-    rim = max(1, round(height * rim_fraction))
+    rim = max(2, round(height * rim_fraction))
     screens = [im.resize((width, height), Image.Resampling.LANCZOS) for im in (lock, home)]
     x = (canvas.width - (2 * (width + 2 * rim) + gap)) // 2
     y = (canvas.height - height) // 2 - rim
     # Rounded corners are an approximation; keep the screen undistorted.
     radius = round(width * 0.065)
     for screen in screens:
-        place_device(canvas, screen, (x, y), radius, rim)
+        place_phone(canvas, screen, (x, y), radius, rim)
         x += width + 2 * rim + gap
     return canvas.convert('RGB')
 
@@ -288,6 +362,7 @@ def main():
     parser.add_argument('--output-dir', type=Path)
     parser.add_argument('--theme', help='画面主题，用于输出文件名；省略时从输入文件名推断')
     parser.add_argument('--cover', choices=SIZES, help='可选生成笔记封面')
+    parser.add_argument('--phone-frame', type=Path, help='带透明屏幕开口的手机外框 PNG')
     parser.add_argument('--phone-layout', choices=('portrait', 'landscape'), default='portrait', help='手机双机预览画布方向，默认竖版')
     parser.add_argument('--home', type=Path, help='独立手机桌面壁纸，省略时使用输入壁纸')
     parser.add_argument('--tablet', type=Path, help='可选平板壁纸')
@@ -322,10 +397,11 @@ def main():
         with Image.open(path) as source:
             return ImageOps.exif_transpose(source).convert('RGB')
     home_image = read_image(args.home) if args.home else image
-    home = render_screen(home_image, TEMPLATES / '01-主屏幕透明模板.png')
+    use_frame = args.phone_frame is not None or (TEMPLATES / 'phone-frames/iphone-17-pro-silver.png').is_file()
+    home = render_screen(home_image, TEMPLATES / '01-主屏幕透明模板.png', suppress_island=use_frame)
     lock = render_screen(image, TEMPLATES / '02-锁屏透明模板.png', screen='lock',
-                         font_path=args.clock_font, stretch=args.clock_stretch)
-    results = [phone_presentation(image, lock, home, args.phone_layout)]
+                         font_path=args.clock_font, stretch=args.clock_stretch, suppress_island=use_frame)
+    results = [phone_presentation(image, lock, home, args.phone_layout, args.phone_frame)]
     devices = [(kind, read_image(path)) for kind, path in
                (('tablet', args.tablet), ('computer', args.computer)) if path]
     if devices:

@@ -9,3 +9,8 @@ Thumbs.db
 .vscode/
 wallpapers/
 output/
+
+# Locally supplied Apple product bezels
+skills/xiaohongshu-wallpaper-preview/templates/phone-frames/
+
+skills/xiaohongshu-wallpaper-preview/templates/product-bezels/
